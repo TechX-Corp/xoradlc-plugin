@@ -26,6 +26,7 @@ User-facing install and commands: **[USER_GUIDE.md](USER_GUIDE.md)**.
 - Host differences are declared in `manifest.yaml` (Kiro vs Claude paths). Claude does not need a marketplace for MCP / skills / hooks.
 - IDE `SKILL.md` files may be hydrated at setup from an AAP allowlist (NL JSON); runtime calls go through `xora_ask`.
 - Bundle on disk after install/update: `~/.xdlc/plugin/` (or `XDLC_PLUGIN_DIR` for local clones).
+- **Auto-update:** `xdlc mcp` and the Claude SessionStart hook (`_print`) spawn a detached `xdlc _autoupdate` at most every 24h (stamp `~/.xdlc/update-check`, log `~/.xdlc/update.log`, lock `~/.xdlc/update.lock` shared with `xdlc update`). Only the installed binary (`XDLC_BIN_DIR` / default bin path) updates itself; skipped when `XDLC_PLUGIN_DIR` or `XDLC_REF` is set. A release binary is installed only if it matches the release's `SHA256SUMS` and `xdlc.new version` reports the tag; the new binary then runs `_reapply`, which writes its own embedded pack (unless `XDLC_PLUGIN_DIR` / `XDLC_REF`) and reapplies setups.
 - **AI usage (metering):** after setup, host hooks report Claude/Kiro turns to Xora DLC `POST /usage` (tokens / credits, optional agent account email). Kiro V3 writes a turn's `usage_summary` only after its Stop hooks return, so the Kiro Stop hook hands the report to a detached `xdlc usage --deferred` child; SessionEnd also parses, so a session's last turn is sent. Failed sends wait in `~/.xdlc/usage-pending.jsonl` (30-day TTL). Convention gov alerts stay on `xdlc sensor report` → `POST /governance/sensor-events`. The hook entrypoint is not part of the user-facing command list in `USER_GUIDE.md`.
 
 ## Checks
@@ -41,6 +42,6 @@ CI (`.github/workflows/xdlc-plugin-tests.yml`) runs `go test`, builds `xdlc`, an
 ## Release
 
 1. Bump `VERSION` in `internal/config/config.go` when ready.
-2. Merge to `main` with `Version` bumped in `internal/config/config.go` — CI smoke on three OS, then auto-tags `vX.Y.Z` and publishes Release assets (`install.sh` / `install.ps1` / `xdlc update` use the latest release).
+2. Merge to `main` with `Version` bumped in `internal/config/config.go` — CI smoke on three OS, then auto-tags `vX.Y.Z` and publishes Release assets: 6 binaries + `SHA256SUMS` (`install.sh` / `install.ps1` / `xdlc update` / auto-update use the latest release; updates refuse a release without `SHA256SUMS`).
 
 Dev overrides: `XDLC_REF=<branch>`, `XDLC_PLUGIN_DIR=<clone>`, `XDLC_API_URL` (tests only).

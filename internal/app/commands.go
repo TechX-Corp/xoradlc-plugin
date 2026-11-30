@@ -79,6 +79,7 @@ func Run(argv []string) error {
 	case "uninstall":
 		return update.CmdUninstall(rest)
 	case "mcp":
+		update.MaybeAutoUpdate()
 		return mcp.Run()
 	case "sensor":
 		return sensor.CmdSensor(rest)
@@ -88,9 +89,12 @@ func Run(argv []string) error {
 			"kiro":   hostkiro.Host{},
 		})
 	case "_print":
+		update.MaybeAutoUpdate()
 		return update.CmdPrint(rest)
 	case "_reapply":
 		return update.CmdReapply(rest)
+	case "_autoupdate":
+		return update.CmdAutoUpdate(rest)
 	case "version":
 		fmt.Printf("%s xdlc %s\n", tui.Bold("xdlc"), config.Version)
 		return nil

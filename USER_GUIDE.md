@@ -122,6 +122,7 @@ For details on one command: xdlc <command> --help
 
 - Errors (`forbidden`, MCP missing…): run `xdlc status`.
 - Wrong account: sign out on the Xora DLC web app, then `xdlc logout` and `xdlc login`.
+- xdlc updates itself: at most once a day, when an agent session starts, it installs the latest release in the background (log: `~/.xdlc/update.log`). The new version applies from the next agent session. `xdlc update` does the same on demand.
 - After setup or update: open a new agent session.
 - Older installs (e.g. MCP `xora-dev`): `xdlc update` or `remove` then `setup` again.
 - If ↑/↓ does not move the menu: set `XDLC_PLAIN=1` to select by typing numbers.

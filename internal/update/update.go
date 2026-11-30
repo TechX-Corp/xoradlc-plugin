@@ -4,6 +4,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
@@ -38,37 +41,102 @@ func CmdUpdate(argv []string) error {
 			return err
 		}
 		fmt.Printf("%s %s (%s).\n", tui.Ok("Updated"), tui.Em("xdlc"), tui.Em("local pack"))
-		return execReapply()
+		return execReapply("")
 	}
 	if ref != "" {
 		if err := installPackFromRef(ref); err != nil {
 			return err
 		}
 		fmt.Printf("%s %s and plugin (%s).\n", tui.Ok("Updated"), tui.Em("xdlc"), tui.Em(ref))
-		return execReapply()
+		return execReapply("")
 	}
 	tag := api.LatestReleaseNewerThan(config.Version)
 	if tag == "" {
 		return cli.Fail("No release newer than " + config.Version + " yet. Wait for a GitHub release (vX.Y.Z) with a binary for " + runtime.GOOS + "/" + runtime.GOARCH + ".")
 	}
-	bin, err := downloadReleaseBinary(tag)
+	unlock, ok := lockUpdate()
+	if !ok {
+		return cli.Fail("Another xdlc update is running. Try again in a minute.")
+	}
+	target, err := installRelease(tag)
+	unlock()
 	if err != nil {
-		return err
-	}
-	target := setup.XdlcArgv()[0]
-	tmp := target + ".new"
-	if err := writeExecutable(bin, tmp); err != nil {
-		return err
-	}
-	if err := pack.MaterializeEmbed(true); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, target); err != nil {
 		return err
 	}
 	fmt.Printf("%s %s and plugin (%s).\n", tui.Ok("Updated"), tui.Em("xdlc"), tui.Em(tag))
 	fmt.Println(tui.Dim("Reinstalling into existing setups:"))
-	return execReapply()
+	return execReapply(target)
+}
+
+// installRelease downloads tag's binary, checks it against SHA256SUMS, makes sure it runs, then swaps it in.
+func installRelease(tag string) (string, error) {
+	bin, err := downloadReleaseBinary(tag)
+	if err != nil {
+		return "", err
+	}
+	target := setup.XdlcArgv()[0]
+	tmp := target + ".new"
+	if err := writeExecutable(bin, tmp); err != nil {
+		return "", err
+	}
+	if err := selfTest(tmp, tag); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	if err := swapBinary(tmp, target); err != nil {
+		_ = os.Remove(tmp)
+		return "", err
+	}
+	return target, nil
+}
+
+// selfTest runs `bin version` so a truncated download or a proxy's HTML page never replaces a working xdlc.
+func selfTest(bin, tag string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "version").Output()
+	want := strings.TrimPrefix(tag, "v")
+	if err != nil || !strings.Contains(string(out), " "+want) {
+		return cli.Fail(fmt.Sprintf("Downloaded xdlc %s does not run on this machine; keeping %s.", tag, config.Version))
+	}
+	return nil
+}
+
+// swapBinary moves tmp onto target. Windows cannot overwrite a running .exe but can rename it aside.
+func swapBinary(tmp, target string) error {
+	if runtime.GOOS != "windows" {
+		return os.Rename(tmp, target)
+	}
+	old := target + ".old"
+	_ = os.Remove(old)
+	if _, err := os.Stat(target); err == nil {
+		if err := os.Rename(target, old); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(tmp, target); err != nil {
+		_ = os.Rename(old, target)
+		return err
+	}
+	_ = os.Remove(old) // fails while an older xdlc (e.g. MCP) still runs; retried on the next update
+	return nil
+}
+
+// lockUpdate keeps a manual `xdlc update` and a background auto-update from swapping the binary at once.
+func lockUpdate() (func(), bool) {
+	p := filepath.Join(config.XDLC(), "update.lock")
+	if err := os.MkdirAll(config.XDLC(), 0o755); err != nil {
+		return nil, false
+	}
+	if st, err := os.Stat(p); err == nil && time.Since(st.ModTime()) > 10*time.Minute {
+		_ = os.Remove(p)
+	}
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return nil, false
+	}
+	_ = f.Close()
+	return func() { _ = os.Remove(p) }, true
 }
 
 // CmdUninstall removes all setups and ~/.xdlc.
@@ -146,24 +214,34 @@ func removeInstalledBinary(bin string) {
 	_ = os.Remove(old) // may still be locked until this process exits; name xdlc.exe is gone
 }
 
-// CmdReapply hidden command after update.
+// CmdReapply hidden command after update. It runs in the freshly installed binary, so it writes
+// that binary's embedded pack first (the previous binary only knew its own) unless a dev pack is in use.
 func CmdReapply(argv []string) error {
+	if os.Getenv("XDLC_PLUGIN_DIR") == "" && os.Getenv("XDLC_REF") == "" {
+		if err := pack.MaterializeEmbed(true); err != nil {
+			return err
+		}
+	}
 	return installs.Reapply(installs.Load(), false)
 }
 
-func execReapply() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return installs.Reapply(installs.Load(), false)
+// execReapply hands off to exe (default: this process) for `_reapply`.
+func execReapply(exe string) error {
+	if exe == "" {
+		var err error
+		if exe, err = os.Executable(); err != nil {
+			return installs.Reapply(installs.Load(), false)
+		}
 	}
+	argv := []string{exe, "_reapply"}
 	if runtime.GOOS == "windows" {
-		c := exec.Command(exe, "_reapply")
+		c := exec.Command(exe, argv[1:]...)
 		c.Stdin = os.Stdin
 		c.Stdout = os.Stdout
 		c.Stderr = os.Stderr
 		return c.Run()
 	}
-	return syscall.Exec(exe, []string{exe, "_reapply"}, os.Environ())
+	return syscall.Exec(exe, argv, os.Environ())
 }
 
 func writeExecutable(data []byte, path string) error {
@@ -185,22 +263,47 @@ func downloadReleaseBinary(tag string) ([]byte, error) {
 	rel, _ := out.(map[string]any)
 	assets, _ := rel["assets"].([]any)
 	name := releaseAssetName()
-	var downloadURL string
+	var assetName, downloadURL, sumsURL string
 	for _, a := range assets {
 		m, _ := a.(map[string]any)
 		if m == nil {
 			continue
 		}
 		n := fmt.Sprint(m["name"])
-		if n == name || strings.HasPrefix(n, name+".") {
-			downloadURL = fmt.Sprint(m["browser_download_url"])
-			break
+		if n == checksumsAsset {
+			sumsURL = fmt.Sprint(m["browser_download_url"])
+		} else if downloadURL == "" && (n == name || strings.HasPrefix(n, name+".")) {
+			assetName, downloadURL = n, fmt.Sprint(m["browser_download_url"])
 		}
 	}
 	if downloadURL == "" {
 		return nil, cli.Fail(fmt.Sprintf("Release %s has no asset %s. Wait for CI to publish platform binaries.", tag, name))
 	}
-	resp, err := http.Get(downloadURL)
+	if sumsURL == "" {
+		return nil, cli.Fail(fmt.Sprintf("Release %s has no %s, so its binary cannot be verified. Wait for CI to finish publishing.", tag, checksumsAsset))
+	}
+	sums, err := download(sumsURL)
+	if err != nil {
+		return nil, err
+	}
+	data, err := download(downloadURL)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifySHA256(sums, assetName, data); err != nil {
+		return nil, err
+	}
+	if strings.Contains(downloadURL, ".tar.gz") || strings.HasSuffix(name, ".tar.gz") {
+		return extractTarGzSingleBin(data)
+	}
+	return data, nil
+}
+
+const checksumsAsset = "SHA256SUMS"
+
+func download(u string) ([]byte, error) {
+	client := http.Client{Timeout: 5 * time.Minute}
+	resp, err := client.Get(u)
 	if err != nil {
 		return nil, cli.Fail(err.Error())
 	}
@@ -208,14 +311,27 @@ func downloadReleaseBinary(tag string) ([]byte, error) {
 	if resp.StatusCode != 200 {
 		return nil, cli.Fail(fmt.Sprintf("Download failed (HTTP %d).", resp.StatusCode))
 	}
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
+	return io.ReadAll(resp.Body)
+}
+
+// verifySHA256 checks data against name's line in a `sha256sum` listing.
+func verifySHA256(sums []byte, name string, data []byte) error {
+	want := ""
+	for _, line := range strings.Split(string(sums), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 2 && strings.TrimPrefix(f[1], "*") == name {
+			want = strings.ToLower(f[0])
+			break
+		}
 	}
-	if strings.Contains(downloadURL, ".tar.gz") || strings.HasSuffix(name, ".tar.gz") {
-		return extractTarGzSingleBin(data)
+	if want == "" {
+		return cli.Fail(fmt.Sprintf("%s has no entry for %s.", checksumsAsset, name))
 	}
-	return data, nil
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:]) != want {
+		return cli.Fail(fmt.Sprintf("Checksum mismatch for %s; download is corrupted or tampered with.", name))
+	}
+	return nil
 }
 
 func releaseAssetName() string {

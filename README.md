@@ -9,8 +9,8 @@ This repository ships **Xora DLC** integration for coding agents (`xdlc` + role/
 | `roles/<id>/AGENTS.md` | Per-role instructions (installable only if `enabled: true`) |
 | `host-agents/<host>/` | Per-host pack: `manifest.yaml`, hook JSON, and Go adapters (parse transcript / agent email) |
 | `standards/MCP_ROUTING.md` | Shared MCP intent → tool routing (agent-facing) |
-| `host-agents/claude/hooks/` | Claude hook templates (SessionStart print; Stop / SubagentStop / SessionEnd report usage; SessionStart flushes the queue) |
-| `host-agents/kiro/hooks/` | Kiro CLI hook templates (Stop / SessionEnd report usage; SessionStart flushes the queue) |
+| `host-agents/claude/hooks/` | Claude hook templates (SessionStart print; Stop / SubagentStop / SessionEnd report usage; SessionStart flushes the queue and asks the agent to `xdlc link` an unlinked branch) |
+| `host-agents/kiro/hooks/` | Kiro CLI hook templates (Stop / SessionEnd report usage; SessionStart flushes the queue and asks the agent to `xdlc link` an unlinked branch) |
 | `internal/usage/` | Shared queue + `POST /usage` pipeline (hook entrypoint; not listed in user help) |
 | `install.sh` / `install.ps1` | Per-OS installer for the `xdlc` binary |
 | `scripts/smoke_xdlc.py` | Stdlib smoke test against the built binary (fake local backend only) |

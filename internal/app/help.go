@@ -15,7 +15,7 @@ Usage: xdlc <command> [options]
 Commands:
   setup      Install the xora-dlc pack for Kiro CLI or Claude Code
   remove     Remove one or more setups
-  link       Map the current branch to a work order (for agent convention alerts)
+  link       Map the current branch to a work order (for AI usage and convention alerts)
   login      Log in to Xora DLC
   logout     Log out of Xora DLC on this machine
   status     Signed-in account and setups (short id per row)

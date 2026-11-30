@@ -3,6 +3,7 @@ package usage
 import (
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -88,6 +89,9 @@ func TestReportStampsTheWorkOrderOfTheLinkedBranch(t *testing.T) {
 		}
 	}
 	repoID, _ := gitx.RepoIdentity(gitx.GitRoot(repo))
+	if hint := unlinkedHint(repo); !strings.Contains(hint, `"feat/x"`) || !strings.Contains(hint, "xdlc link") {
+		t.Fatalf("unlinked hint = %q", hint)
+	}
 	if err := link.SaveLink(repoID, "feat/x", map[string]string{"work_order_id": "WO-2026-031", "step_id": "impl"}); err != nil {
 		t.Fatal(err)
 	}
@@ -105,5 +109,11 @@ func TestReportStampsTheWorkOrderOfTheLinkedBranch(t *testing.T) {
 	}
 	if wo := workOrderFor(t.TempDir()); wo != nil { // not a repo: no WO
 		t.Fatalf("workOrderFor(non-repo) = %q", *wo)
+	}
+	if hint := unlinkedHint(repo); hint != "" {
+		t.Fatalf("linked branch still hinted: %q", hint)
+	}
+	if hint := unlinkedHint(t.TempDir()); hint != "" { // nothing to link outside a repo
+		t.Fatalf("non-repo hinted: %q", hint)
 	}
 }

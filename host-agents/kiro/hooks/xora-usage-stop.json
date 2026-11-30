@@ -21,7 +21,7 @@
     },
     {
       "name": "Xora DLC usage SessionStart",
-      "description": "Flush pending usage queue when a session starts.",
+      "description": "Flush pending usage queue when a session starts; on an unlinked branch, its output asks the agent to run xdlc link.",
       "trigger": "SessionStart",
       "action": {
         "type": "command",

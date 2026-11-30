@@ -62,13 +62,15 @@ Global setups (`--scope global`, before 0.4.0) are no longer supported: `xdlc up
 
 **Warning — agent routing:** setup installs MCP routing so the agent prefers MCP **`xora-dlc`** / tool **`xora_ask`** for Xora DLC intents. Other plugins may still win if their rules are stronger or you override.
 
-**3. (Optional) Map the branch for convention alerts**
+**3. Map the branch to a work order**
 
-So the agent can post gov alerts with `xdlc sensor report` after a push-anyway confirm:
+AI usage from your sessions on this branch is then reported against that work order, and the agent can post gov alerts with `xdlc sensor report` after a push-anyway confirm:
 
 ```bash
 xdlc link
 ```
+
+Until the branch is linked, every new agent session reminds the agent to ask you for the work order and link it.
 
 **4. Open a new agent session and ask**, for example:
 
@@ -77,14 +79,14 @@ xdlc link
 ## Commands
 
 ```text
-xdlc 0.5.0: Xora DLC for Claude Code and Kiro CLI
+xdlc 0.6.0: Xora DLC for Claude Code and Kiro CLI
 
 Usage: xdlc <command> [options]
 
 Commands:
   setup      Install the xora-dlc pack for Kiro CLI or Claude Code
   remove     Remove one or more setups
-  link       Map the current branch to a work order (for agent convention alerts)
+  link       Map the current branch to a work order (for AI usage and convention alerts)
   login      Log in to Xora DLC
   logout     Log out of Xora DLC on this machine
   status     Signed-in account and setups (short id per row)
@@ -120,6 +122,7 @@ For details on one command: xdlc <command> --help
 
 - Errors (`forbidden`, MCP missing…): run `xdlc status`.
 - Wrong account: sign out on the Xora DLC web app, then `xdlc logout` and `xdlc login`.
+- xdlc updates itself: at most once a day, when an agent session starts, it installs the latest release in the background (log: `~/.xdlc/update.log`). The new version applies from the next agent session. `xdlc update` does the same on demand.
 - After setup or update: open a new agent session.
 - Older installs (e.g. MCP `xora-dev`): `xdlc update` or `remove` then `setup` again.
 - If ↑/↓ does not move the menu: set `XDLC_PLAIN=1` to select by typing numbers.

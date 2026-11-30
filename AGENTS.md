@@ -75,7 +75,7 @@ python3 scripts/smoke_xdlc.py
 ```
 
 - PR / `BASE_BRANCH` CI: `.github/workflows/xdlc-plugin-tests.yml` (smoke trên ubuntu, macOS, windows).
-- Release: bump qua **`git-create-pr`** → merge → smoke ×3 → `tag-release` + `publish-release` (6 assets). Tag push bằng `GITHUB_TOKEN` không kích `release.yml`; publish nằm trong smoke workflow. Tag tay vẫn có thể kích `release.yml`.
+- Release: bump qua **`git-create-pr`** → merge → smoke ×3 → `tag-release` + `publish-release` (6 binaries + `SHA256SUMS`). Tag push bằng `GITHUB_TOKEN` không kích `release.yml`; publish nằm trong smoke workflow. Tag tay vẫn có thể kích `release.yml`.
 - `install` / `xdlc update` lấy binary từ GitHub Release — **không** fallback tip of `BASE_BRANCH`.
 - Bump version: `internal/config/config.go` → `Version`; sync fence Commands trong `USER_GUIDE.md` với output `xdlc -h`.
 

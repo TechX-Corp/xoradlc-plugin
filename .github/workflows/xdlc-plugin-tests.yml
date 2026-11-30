@@ -137,6 +137,7 @@ jobs:
             if [ "$os" = windows ]; then out="${out}.exe"; fi
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" -o "$out" ./cmd/xdlc
           done
+          (cd dist && sha256sum xdlc-* > SHA256SUMS && cat SHA256SUMS)
           ls -la dist
 
       - name: Create GitHub Release

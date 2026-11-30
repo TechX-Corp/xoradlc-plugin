@@ -216,6 +216,11 @@ func CmdUsage(argv []string, hosts map[string]Host) error {
 		// Empty or non-JSON stdin leaves the payload without a session: flush only.
 		payload, _ = ReadHookStdin(os.Stdin)
 	}
+	if !deferred && isEvent(payload.HookEventName, "sessionstart") {
+		if hint := unlinkedHint(payload.Cwd); hint != "" {
+			fmt.Println(hint)
+		}
+	}
 	flushOnly, background := hookPlan(hook, payload, flushOnly, deferred)
 	if background {
 		if err := spawnDeferred(hook, payload); err == nil {

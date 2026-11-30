@@ -79,7 +79,7 @@ Until the branch is linked, every new agent session reminds the agent to ask you
 ## Commands
 
 ```text
-xdlc 0.5.0: Xora DLC for Claude Code and Kiro CLI
+xdlc 0.6.0: Xora DLC for Claude Code and Kiro CLI
 
 Usage: xdlc <command> [options]
 

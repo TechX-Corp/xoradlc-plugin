@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	Version  = "0.6.0"
+	Version  = "0.7.0"
 	Repo     = "TechX-Corp/xoradlc-plugin"
 	ProdURL  = "https://xoradlc-platform-api.techxcorp.com"
 	ClientID = "xora-plugin"
@@ -19,6 +19,7 @@ var (
 	Agents = map[string]string{
 		"kiro":   "Kiro CLI",
 		"claude": "Claude Code",
+		"cursor": "Cursor",
 	}
 )
 

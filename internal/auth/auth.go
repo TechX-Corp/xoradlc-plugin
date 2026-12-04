@@ -224,23 +224,6 @@ func AccountLine(u UserInfo) string {
 	return fmt.Sprintf("%s (%s) · role %s", name, user, tui.RoleLabel(role))
 }
 
-// Logout deletes stored tokens.
-func Logout() error {
-	t, err := Tokens()
-	if err != nil {
-		return err
-	}
-	if t == nil {
-		return nil
-	}
-	return SaveTokens(nil)
-}
-
-// StoreGranted saves tokens from an OAuth grant response (login / refresh).
-func StoreGranted(granted map[string]any) (*AuthTokens, error) {
-	return store(granted)
-}
-
 // RequireLoggedIn fails with a friendly message when there is no session.
 func RequireLoggedIn() error {
 	u, _ := Whoami()

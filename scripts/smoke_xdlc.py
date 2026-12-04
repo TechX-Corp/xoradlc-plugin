@@ -14,7 +14,7 @@ def main():
     assert (ROOT / "roles" / "catalog.yaml").is_file()
     assert (ROOT / "standards" / "MCP_ROUTING.md").is_file()
     assert (ROOT / "host-agents" / "claude" / "hooks" / "session-start.json").is_file()
-    for host in ("kiro", "claude"):
+    for host in ("kiro", "claude", "cursor"):
         assert (ROOT / "host-agents" / host / "manifest.yaml").is_file(), host
     for role in ROLES:
         assert (ROOT / "roles" / role / "AGENTS.md").is_file(), role
@@ -60,7 +60,7 @@ def check_pack():
     roles = _catalog_roles(ROOT / "roles" / "catalog.yaml")
     assert any(r.get("id") == "dev" and r.get("enabled") for r in roles)
     assert any(r.get("id") == "ba" and not r.get("enabled") for r in roles)
-    for host in ("kiro", "claude"):
+    for host in ("kiro", "claude", "cursor"):
         text = (ROOT / "host-agents" / host / "manifest.yaml").read_text(encoding="utf-8")
         assert re.search(r"(?m)^\s*name:\s*xora-dlc\s*$", text), host
     routing = (ROOT / "standards" / "MCP_ROUTING.md").read_text(encoding="utf-8")

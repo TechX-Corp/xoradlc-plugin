@@ -12,11 +12,17 @@ import (
 
 // HookPayload is the JSON stdin from Claude/Kiro Stop-like hooks.
 type HookPayload struct {
-	HookEventName       string `json:"hook_event_name"`
-	SessionID           string `json:"session_id"`
-	TranscriptPath      string `json:"transcript_path"`
-	AgentTranscriptPath string `json:"agent_transcript_path"`
-	Cwd                 string `json:"cwd"`
+	HookEventName       string   `json:"hook_event_name"`
+	SessionID           string   `json:"session_id"`
+	ConversationID      string   `json:"conversation_id"`
+	TranscriptPath      string   `json:"transcript_path"`
+	AgentTranscriptPath string   `json:"agent_transcript_path"`
+	Cwd                 string   `json:"cwd"`
+	WorkspaceRoots      []string `json:"workspace_roots"`
+	UserEmail           string   `json:"user_email"`
+	// Cursor stop/session hooks (Cursor docs: common hook envelope).
+	Model   string `json:"model"`
+	ModelID string `json:"model_id"`
 }
 
 // Host parses turns and resolves agent email for one IDE agent.
@@ -28,8 +34,23 @@ type Host interface {
 }
 
 // Report runs flush of queue + parse new turns for a host event.
+func normalizePayload(p HookPayload) HookPayload {
+	if p.SessionID == "" && p.ConversationID != "" {
+		p.SessionID = p.ConversationID
+	}
+	if p.Cwd == "" && len(p.WorkspaceRoots) > 0 {
+		p.Cwd = p.WorkspaceRoots[0]
+	}
+	return p
+}
+
 func Report(h Host, payload HookPayload, flushOnly bool) error {
+	payload = normalizePayload(payload)
 	email := h.AgentEmail()
+	if email == nil && strings.TrimSpace(payload.UserEmail) != "" {
+		e := strings.TrimSpace(payload.UserEmail)
+		email = &e
+	}
 	pending, err := LoadPending()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "xdlc usage: queue read: %v\n", err)
@@ -48,6 +69,7 @@ func Report(h Host, payload HookPayload, flushOnly bool) error {
 			fmt.Fprintf(os.Stderr, "xdlc usage: parse: %v\n", err)
 		}
 		applyEmail(fresh, email)
+		applyHookModel(fresh, payload)
 		lastCursor = newCursor
 		// B+C: brief retry if Stop and nothing new but transcript may lag.
 		if len(fresh) == 0 && path != "" && (ev == "stop" || strings.HasSuffix(ev, "stop")) {
@@ -55,6 +77,7 @@ func Report(h Host, payload HookPayload, flushOnly bool) error {
 			fresh, newCursor, err = h.ParseNew(payload.SessionID, path, sub, after)
 			if err == nil {
 				applyEmail(fresh, email)
+				applyHookModel(fresh, payload)
 				if newCursor != "" {
 					lastCursor = newCursor
 				}
@@ -134,6 +157,29 @@ func hookPlan(hook string, payload HookPayload, flushFlag, deferred bool) (flush
 	return false, false
 }
 
+// hookModel returns the model name from Cursor (and future hosts) hook stdin.
+func hookModel(p HookPayload) *string {
+	for _, s := range []string{p.Model, p.ModelID} {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			return &s
+		}
+	}
+	return nil
+}
+
+func applyHookModel(recs []Record, p HookPayload) {
+	m := hookModel(p)
+	if m == nil {
+		return
+	}
+	for i := range recs {
+		if recs[i].Model == nil {
+			recs[i].Model = m
+		}
+	}
+}
+
 func applyEmail(recs []Record, email *string) {
 	for i := range recs {
 		if recs[i].AgentAccountEmail == nil {
@@ -175,7 +221,7 @@ func CmdUsage(argv []string, hosts map[string]Host) error {
 		switch argv[i] {
 		case "--hook":
 			if i+1 >= len(argv) {
-				return fmt.Errorf("usage: xdlc usage --hook claude|kiro")
+				return fmt.Errorf("usage: xdlc usage --hook claude|kiro|cursor")
 			}
 			i++
 			hook = strings.ToLower(argv[i])
@@ -184,7 +230,7 @@ func CmdUsage(argv []string, hosts map[string]Host) error {
 		case deferredFlag:
 			deferred = true
 		case "-h", "--help":
-			fmt.Println("xdlc usage [--hook claude|kiro] [--flush]\n\nReport Claude/Kiro turn usage to Xora DLC POST /usage.")
+			fmt.Println("xdlc usage [--hook claude|kiro|cursor] [--flush]\n\nReport agent turn usage to Xora DLC POST /usage.")
 			return nil
 		}
 	}
@@ -207,7 +253,7 @@ func CmdUsage(argv []string, hosts map[string]Host) error {
 	}
 	h, ok := hosts[hook]
 	if !ok {
-		return fmt.Errorf("unknown --hook %q (claude|kiro)", hook)
+		return fmt.Errorf("unknown --hook %q (claude|kiro|cursor)", hook)
 	}
 	var payload HookPayload
 	if deferred {
@@ -216,6 +262,7 @@ func CmdUsage(argv []string, hosts map[string]Host) error {
 		// Empty or non-JSON stdin leaves the payload without a session: flush only.
 		payload, _ = ReadHookStdin(os.Stdin)
 	}
+	payload = normalizePayload(payload)
 	if !deferred && isEvent(payload.HookEventName, "sessionstart") {
 		if hint := unlinkedHint(payload.Cwd); hint != "" {
 			fmt.Println(hint)

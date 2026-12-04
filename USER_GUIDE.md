@@ -1,6 +1,6 @@
 # Xora DLC — user guide
 
-Use Xora DLC from **Kiro CLI** or **Claude Code** with the `xdlc` command: ask about work orders and KB via MCP, follow role instructions, and run convention checks when you commit/push.
+Use Xora DLC from **Kiro CLI**, **Claude Code**, or **Cursor** with the `xdlc` command: ask about work orders and KB via MCP, follow role instructions, and run convention checks when you commit/push.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ Use Xora DLC from **Kiro CLI** or **Claude Code** with the `xdlc` command: ask a
 |---|---|
 | OS | macOS, Linux, Windows 10/11 (or WSL) |
 | git | Any supported version |
-| Agent | **Kiro CLI** (`kiro-cli`) or **Claude Code** (`claude`) |
+| Agent | **Kiro CLI** (`kiro-cli`), **Claude Code** (`claude`), or **Cursor** |
 | Account | Xora DLC account (SSO or local) with a role enabled in this plugin (e.g. DEV) |
 | Terminal | macOS / Linux: `curl`. Windows: PowerShell; prefer Windows Terminal |
 
@@ -55,6 +55,7 @@ xdlc setup --agent kiro
 |---|---|---|
 | `-a`, `--agent` | `kiro` | Kiro CLI |
 | | `claude` | Claude Code |
+| | `cursor` | Cursor (`.cursor/mcp.json`, hooks, `AGENTS.md`) |
 
 Omit the flag and `xdlc` asks in the terminal (↑/↓, Enter). Open a **new** agent session after setup.
 
@@ -79,12 +80,12 @@ Until the branch is linked, every new agent session reminds the agent to ask you
 ## Commands
 
 ```text
-xdlc 0.6.0: Xora DLC for Claude Code and Kiro CLI
+xdlc 0.7.0: Xora DLC for Claude Code, Cursor, and Kiro CLI
 
 Usage: xdlc <command> [options]
 
 Commands:
-  setup      Install the xora-dlc pack for Kiro CLI or Claude Code
+  setup      Install the xora-dlc pack for Kiro CLI, Claude Code, or Cursor
   remove     Remove one or more setups
   link       Map the current branch to a work order (for AI usage and convention alerts)
   login      Log in to Xora DLC
@@ -99,8 +100,8 @@ Options:
   -h, --help     This command list
 
 Shortcuts (skip terminal prompts):
-  xdlc setup -a, --agent kiro|claude
-  xdlc remove -a, --agent kiro|claude
+  xdlc setup -a, --agent kiro|claude|cursor
+  xdlc remove -a, --agent kiro|claude|cursor
   xdlc link [WO-…] [-t, --step STEP] [-b, --branch BRANCH] [-l, --list]
 
 Setup installs into the current project; git does not track xdlc files.

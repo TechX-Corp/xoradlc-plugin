@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -489,6 +490,32 @@ func fsutilCopy(src, dst string) error {
 	_, err = io.Copy(out, in)
 	_ = out.Close()
 	return err
+}
+
+// CmdCursorSessionStart hidden: Cursor sessionStart hook → JSON additional_context.
+func CmdCursorSessionStart(argv []string) error {
+	MaybeAutoUpdate()
+	if len(argv) == 0 {
+		return cli.Usage("_cursor-session-start needs at least the role AGENTS.md path.")
+	}
+	var parts []string
+	for _, f := range argv {
+		if f == "" {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		parts = append(parts, strings.TrimSpace(string(b)))
+	}
+	ctx := strings.Join(parts, "\n\n")
+	if ctx == "" {
+		ctx = "Xora DLC role instructions could not be loaded. Run `xdlc setup --agent cursor` in this project."
+	}
+	out := map[string]string{"additional_context": ctx}
+	enc := json.NewEncoder(os.Stdout)
+	return enc.Encode(out)
 }
 
 // CmdPrint hidden: concatenate files to stdout (Claude hook).

@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "xdlc usage --hook cursor --flush"
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "xdlc usage --hook cursor"
+      }
+    ],
+    "stop": [
+      {
+        "command": "xdlc usage --hook cursor"
+      }
+    ],
+    "subagentStop": [
+      {
+        "command": "xdlc usage --hook cursor"
+      }
+    ]
+  }
+}

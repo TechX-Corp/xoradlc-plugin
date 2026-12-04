@@ -6,6 +6,7 @@ import "time"
 const (
 	ToolClaude = "CLAUDE_CODE"
 	ToolKiro   = "KIRO_CLI"
+	ToolCursor = "CURSOR"
 )
 
 // Record is one model turn for POST /usage.

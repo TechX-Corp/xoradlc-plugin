@@ -167,6 +167,146 @@ func isClaudeSettings(rel, settingsRel string) bool {
 	return rel == ".claude/settings.json" || rel == ".claude/settings.local.json"
 }
 
+func isCursorHooks(rel, hooksRel string) bool {
+	rel = filepath.ToSlash(rel)
+	if hooksRel != "" {
+		return rel == filepath.ToSlash(hooksRel)
+	}
+	return rel == ".cursor/hooks.json"
+}
+
+// MergeCursorHooks merges host-agents/cursor hook templates into .cursor/hooks.json.
+func MergeCursorHooks(man map[string]any, bundle, hooksPath, agentsMD, guidanceMD string) error {
+	var cfg map[string]any
+	_ = fsutil.LoadJSON(hooksPath, &cfg)
+	if cfg == nil {
+		cfg = map[string]any{}
+	}
+	if _, ok := cfg["version"]; !ok {
+		cfg["version"] = 1
+	}
+	hooksOut, _ := cfg["hooks"].(map[string]any)
+	if hooksOut == nil {
+		hooksOut = map[string]any{}
+		cfg["hooks"] = hooksOut
+	}
+	sessionCmd := ShellCmd(append(XdlcArgv(), "_cursor-session-start", agentsMD, guidanceMD))
+	usageCmd := ShellCmd(append(XdlcArgv(), "usage", "--hook", "cursor"))
+	usageFlushCmd := ShellCmd(append(XdlcArgv(), "usage", "--hook", "cursor", "--flush"))
+
+	add := map[string][]any{}
+	for _, item := range manifestHookEntries(man) {
+		path := resolveHostHookFile(bundle, "cursor", item.source)
+		doc := loadHookDoc(path)
+		srcHooks, _ := doc["hooks"].(map[string]any)
+		if srcHooks == nil {
+			continue
+		}
+		switch item.kind {
+		case "session_start_cursor", "":
+			rewriteCursorHookCommands(srcHooks, sessionCmd, usageCmd, usageFlushCmd)
+			if sess, ok := srcHooks["sessionStart"].([]any); ok {
+				add["sessionStart"] = append(add["sessionStart"], sess...)
+			}
+		case "usage_cursor":
+			rewriteCursorHookCommands(srcHooks, sessionCmd, usageCmd, usageFlushCmd)
+			for ev, groups := range srcHooks {
+				g, _ := groups.([]any)
+				add[ev] = append(add[ev], g...)
+			}
+		}
+	}
+	for ev, groups := range hooksOut {
+		glist, ok := groups.([]any)
+		if !ok {
+			continue
+		}
+		kept := withoutXdlcCursorHooks(glist)
+		if len(kept) == 0 {
+			delete(hooksOut, ev)
+			continue
+		}
+		hooksOut[ev] = kept
+	}
+	for ev, groups := range add {
+		existing, _ := hooksOut[ev].([]any)
+		hooksOut[ev] = append(existing, groups...)
+	}
+	return fsutil.SaveJSON(hooksPath, cfg, false)
+}
+
+func rewriteCursorHookCommands(hooksRoot map[string]any, sessionCmd, usageCmd, flushCmd string) {
+	for ev, groups := range hooksRoot {
+		glist, _ := groups.([]any)
+		for _, g := range glist {
+			gm, _ := g.(map[string]any)
+			if gm == nil {
+				continue
+			}
+			c, _ := gm["command"].(string)
+			if strings.Contains(c, "--flush") {
+				gm["command"] = flushCmd
+			} else if strings.Contains(c, "usage") {
+				gm["command"] = usageCmd
+			} else if strings.Contains(c, "_cursor-session-start") {
+				gm["command"] = sessionCmd
+			}
+		}
+		hooksRoot[ev] = glist
+	}
+}
+
+func isXdlcCursorHookCommand(c string) bool {
+	return strings.Contains(c, " usage --hook cursor") || strings.Contains(c, " _cursor-session-start")
+}
+
+func withoutXdlcCursorHooks(groups []any) []any {
+	var kept []any
+	for _, g := range groups {
+		gm, _ := g.(map[string]any)
+		if gm == nil {
+			kept = append(kept, g)
+			continue
+		}
+		c, _ := gm["command"].(string)
+		if isXdlcCursorHookCommand(c) {
+			continue
+		}
+		kept = append(kept, g)
+	}
+	return kept
+}
+
+// StripCursorHooks removes xdlc hooks from .cursor/hooks.json.
+func StripCursorHooks(hooksPath string) error {
+	var cfg map[string]any
+	if err := fsutil.LoadJSON(hooksPath, &cfg); err != nil || cfg == nil {
+		return nil
+	}
+	hooks, ok := cfg["hooks"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	for ev, groups := range hooks {
+		glist, _ := groups.([]any)
+		if len(glist) == 0 {
+			continue
+		}
+		if kept := withoutXdlcCursorHooks(glist); len(kept) > 0 {
+			hooks[ev] = kept
+		} else {
+			delete(hooks, ev)
+		}
+	}
+	if len(hooks) == 0 {
+		delete(cfg, "hooks")
+	}
+	if len(cfg) == 0 || (len(cfg) == 1 && cfg["version"] != nil) {
+		return os.Remove(hooksPath)
+	}
+	return fsutil.SaveJSON(hooksPath, cfg, false)
+}
+
 // StripClaudeHooks removes xdlc hooks from a Claude settings file; deletes it only if nothing else is left.
 func StripClaudeHooks(settingsPath string) error {
 	var settings map[string]any
@@ -523,6 +663,102 @@ func SetupClaude(bundle, path string, old *Record, interactive bool, roleID, age
 	}, nil
 }
 
+// SetupCursor installs the Cursor pack.
+func SetupCursor(bundle, path string, old *Record, interactive bool, roleID, agentsSrc string, skills []pack.Skill) (Record, error) {
+	man, err := pack.HostManifest("cursor", bundle)
+	if err != nil {
+		return Record{}, err
+	}
+	base := path
+	mcpRel := nestedString(man, "mcp", "config_path_local")
+	mcpPath := filepath.Join(base, filepath.FromSlash(strings.TrimPrefix(mcpRel, "./")))
+	agentsRel := nestedString(man, "artifacts", "agents_md")
+	skillsRel := nestedString(man, "artifacts", "skills_dir")
+	hooksRel := nestedString(man, "artifacts", "hooks_json")
+	plan := []string{hooksRel, mcpRel, agentsRel}
+	var oldMap map[string]any
+	if old != nil {
+		oldMap = recordToMap(old)
+	}
+	gitChoice, err := gitx.LocalGit(base, plan, oldMap, interactive)
+	if err != nil {
+		return Record{}, err
+	}
+	files := map[string]string{}
+	agentsDst := filepath.Join(base, agentsRel)
+	digest, err := fsutil.CopyFile(agentsSrc, agentsDst)
+	if err != nil {
+		return Record{}, err
+	}
+	files[agentsRel] = digest
+	if err := InstallStandards(man, bundle, base, files); err != nil {
+		return Record{}, err
+	}
+	for _, sk := range skills {
+		safe := safeSkill.ReplaceAllString(sk.Name, "-")
+		safe = strings.Trim(safe, "-")
+		if safe == "" {
+			safe = "skill"
+		}
+		rel := filepath.ToSlash(filepath.Join(skillsRel, safe, "SKILL.md"))
+		dst := filepath.Join(base, rel)
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return Record{}, err
+		}
+		if err := os.WriteFile(dst, []byte(pack.SkillMD(sk.Name, sk.Description)), 0o644); err != nil {
+			return Record{}, err
+		}
+		d, _ := fsutil.SHA256File(dst)
+		files[rel] = d
+	}
+	guidanceRel := ""
+	for _, d := range standardsDests(man) {
+		if strings.Contains(d, "MCP_ROUTING") {
+			guidanceRel = d
+			break
+		}
+	}
+	guidancePath := agentsDst
+	if guidanceRel != "" {
+		gp := filepath.Join(base, guidanceRel)
+		if st, err := os.Stat(gp); err == nil && !st.IsDir() {
+			guidancePath = gp
+		}
+	}
+	hooksPath := filepath.Join(base, hooksRel)
+	if err := MergeCursorHooks(man, bundle, hooksPath, agentsDst, guidancePath); err != nil {
+		return Record{}, err
+	}
+	d, _ := fsutil.SHA256File(hooksPath)
+	files[hooksRel] = d
+	created := false
+	if old != nil {
+		created = old.CreatedMcpJSON
+	} else {
+		created = !pathExists(mcpPath)
+	}
+	if err := WriteMcpConfig(mcpPath, McpEntry()); err != nil {
+		return Record{}, err
+	}
+	mcpTrack := relOrAbs(base, mcpPath)
+	dm, _ := fsutil.SHA256File(mcpPath)
+	files[mcpTrack] = dm
+	if old != nil {
+		for rel, digest := range old.Files {
+			if _, ok := files[rel]; !ok {
+				removeFile(base, rel, digest, interactive)
+			}
+		}
+	}
+	if gitChoice != "keep" {
+		_ = gitx.SetExclude(base, []string{hooksRel, mcpRel})
+	}
+	return Record{
+		Agent: "cursor", Scope: config.ScopeLocal, Path: base, Version: config.Version, Role: roleID,
+		Files: files, McpJSON: mcpTrack, CreatedMcpJSON: created, GitTracked: gitChoice, SettingsRel: hooksRel,
+	}, nil
+}
+
 // RemoveKiro removes a Kiro setup.
 func RemoveKiro(rec Record, interactive bool) error {
 	base := rec.Path
@@ -575,6 +811,34 @@ func RemoveClaude(rec Record, interactive bool) error {
 		}
 		if isClaudeSettings(rel, rec.SettingsRel) {
 			_ = StripClaudeHooks(p)
+			continue
+		}
+		removeFilePath(p, digest, interactive)
+	}
+	_ = StripMcpConfig(mcp, rec.CreatedMcpJSON)
+	if rec.Scope == "local" {
+		_ = gitx.SetExclude(base, nil)
+	}
+	return nil
+}
+
+// RemoveCursor removes a Cursor setup.
+func RemoveCursor(rec Record, interactive bool) error {
+	base := rec.Path
+	abs := func(rel string) string {
+		if filepath.IsAbs(rel) {
+			return rel
+		}
+		return filepath.Join(base, rel)
+	}
+	mcp := abs(rec.McpJSON)
+	for rel, digest := range rec.Files {
+		p := abs(rel)
+		if p == mcp {
+			continue
+		}
+		if isCursorHooks(rel, rec.SettingsRel) {
+			_ = StripCursorHooks(p)
 			continue
 		}
 		removeFilePath(p, digest, interactive)

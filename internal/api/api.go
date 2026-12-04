@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/TechX-Corp/xoradlc-plugin/internal/auth"
@@ -169,70 +168,4 @@ func StepLabel(s Step) string {
 		stepName = s.StepID
 	}
 	return fmt.Sprintf("%s · %s · %s", s.WorkOrderID, name, stepName)
-}
-
-// LatestRelease returns the latest vX.Y.Z tag on GitHub, or "" when unavailable.
-func LatestRelease() string {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/tags?per_page=100", config.Repo)
-	status, out := Request("GET", url, RequestOpts{Timeout: 8 * time.Second})
-	if status != 200 {
-		return ""
-	}
-	list, ok := out.([]any)
-	if !ok {
-		return ""
-	}
-	type pair struct {
-		ver  [3]int
-		name string
-	}
-	var tags []pair
-	for _, item := range list {
-		m, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		name := fmt.Sprint(m["name"])
-		v := semver(name)
-		if v == nil {
-			continue
-		}
-		tags = append(tags, pair{ver: *v, name: name})
-	}
-	if len(tags) == 0 {
-		return ""
-	}
-	best := tags[0]
-	for _, t := range tags[1:] {
-		if semverGreater(t.ver, best.ver) {
-			best = t
-		}
-	}
-	return best.name
-}
-
-func semver(tag string) *[3]int {
-	tag = strings.TrimPrefix(tag, "v")
-	parts := strings.Split(tag, ".")
-	if len(parts) != 3 {
-		return nil
-	}
-	var v [3]int
-	for i, p := range parts {
-		var n int
-		if _, err := fmt.Sscanf(p, "%d", &n); err != nil {
-			return nil
-		}
-		v[i] = n
-	}
-	return &v
-}
-
-func semverGreater(a, b [3]int) bool {
-	for i := 0; i < 3; i++ {
-		if a[i] != b[i] {
-			return a[i] > b[i]
-		}
-	}
-	return false
 }

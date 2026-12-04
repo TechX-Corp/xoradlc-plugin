@@ -20,14 +20,6 @@ func LoadJSON(path string, dst any) error {
 	return json.Unmarshal(b, dst)
 }
 
-func LoadJSONDefault[T any](path string, def T) T {
-	var v T
-	if err := LoadJSON(path, &v); err != nil {
-		return def
-	}
-	return v
-}
-
 func SaveJSON(path string, data any, private bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

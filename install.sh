@@ -46,7 +46,7 @@ mv "$TMP" "$BIN_DIR/xdlc"
 
 echo "Installed $("$BIN_DIR/xdlc" --version | head -1) to $BIN_DIR/xdlc"
 case ":$PATH:" in
-  *":$BIN_DIR:"*) echo "Next: xdlc setup (install for Kiro or Claude Code), then xdlc login." ;;
+  *":$BIN_DIR:"*) echo "Next: xdlc setup (Kiro CLI, Claude Code, or Cursor), then xdlc login." ;;
   *) echo "Add $BIN_DIR to PATH, e.g.: echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.zshrc && exec zsh"
      echo "Then: xdlc setup, then xdlc login." ;;
 esac

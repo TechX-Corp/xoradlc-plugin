@@ -55,6 +55,6 @@ $ProgressPreference = 'SilentlyContinue'
 
     $version = & $dest --version | Select-Object -First 1
     Write-Host "Installed $version to $BinDir"
-    Write-Host 'Next: xdlc setup (install for Kiro or Claude Code), then xdlc login.'
+    Write-Host 'Next: xdlc setup (Kiro CLI, Claude Code, or Cursor), then xdlc login.'
     if (-not $onPath -and -not $env:XDLC_NO_PATH) { Write-Host 'Other terminal windows must be reopened to see the xdlc command.' }
 }

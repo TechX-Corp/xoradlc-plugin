@@ -11,6 +11,55 @@ import (
 	"github.com/TechX-Corp/xoradlc-plugin/internal/link"
 )
 
+func TestHookModel(t *testing.T) {
+	if m := hookModel(HookPayload{Model: "  gpt-5.2  "}); m == nil || *m != "gpt-5.2" {
+		t.Fatalf("model: %v", m)
+	}
+	if m := hookModel(HookPayload{ModelID: "composer-2.5"}); m == nil || *m != "composer-2.5" {
+		t.Fatalf("model_id: %v", m)
+	}
+	if m := hookModel(HookPayload{Model: "a", ModelID: "b"}); m == nil || *m != "a" {
+		t.Fatalf("prefer model: %v", m)
+	}
+	if hookModel(HookPayload{}) != nil {
+		t.Fatal("expected nil")
+	}
+}
+
+func TestReportStampsModelFromHookPayload(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	h := &cursorTurnHost{}
+	model := "claude-sonnet-4.5"
+	if err := Report(h, HookPayload{
+		HookEventName: "stop",
+		SessionID:     "conv-1",
+		Model:         model,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := LoadPending()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 1 || pending[0].Model == nil || *pending[0].Model != model {
+		t.Fatalf("pending = %+v", pending)
+	}
+}
+
+type cursorTurnHost struct{}
+
+func (cursorTurnHost) Tool() string        { return ToolCursor }
+func (cursorTurnHost) AgentEmail() *string { return nil }
+func (cursorTurnHost) ParseNew(sessionID, _ string, _ bool, _ string) ([]Record, string, error) {
+	return []Record{{
+		Tool: ToolCursor, SessionID: sessionID, TurnID: sessionID + ":turn-1",
+		OccurredAt: time.Now().UTC(),
+	}}, sessionID + ":turn-1", nil
+}
+
 func TestHookPlan(t *testing.T) {
 	sess := func(ev string) HookPayload { return HookPayload{HookEventName: ev, SessionID: "s1"} }
 	cases := []struct {

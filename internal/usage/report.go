@@ -20,6 +20,9 @@ type HookPayload struct {
 	Cwd                 string   `json:"cwd"`
 	WorkspaceRoots      []string `json:"workspace_roots"`
 	UserEmail           string   `json:"user_email"`
+	// Cursor stop/session hooks (Cursor docs: common hook envelope).
+	Model   string `json:"model"`
+	ModelID string `json:"model_id"`
 }
 
 // Host parses turns and resolves agent email for one IDE agent.
@@ -66,6 +69,7 @@ func Report(h Host, payload HookPayload, flushOnly bool) error {
 			fmt.Fprintf(os.Stderr, "xdlc usage: parse: %v\n", err)
 		}
 		applyEmail(fresh, email)
+		applyHookModel(fresh, payload)
 		lastCursor = newCursor
 		// B+C: brief retry if Stop and nothing new but transcript may lag.
 		if len(fresh) == 0 && path != "" && (ev == "stop" || strings.HasSuffix(ev, "stop")) {
@@ -73,6 +77,7 @@ func Report(h Host, payload HookPayload, flushOnly bool) error {
 			fresh, newCursor, err = h.ParseNew(payload.SessionID, path, sub, after)
 			if err == nil {
 				applyEmail(fresh, email)
+				applyHookModel(fresh, payload)
 				if newCursor != "" {
 					lastCursor = newCursor
 				}
@@ -150,6 +155,29 @@ func hookPlan(hook string, payload HookPayload, flushFlag, deferred bool) (flush
 		return false, true
 	}
 	return false, false
+}
+
+// hookModel returns the model name from Cursor (and future hosts) hook stdin.
+func hookModel(p HookPayload) *string {
+	for _, s := range []string{p.Model, p.ModelID} {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			return &s
+		}
+	}
+	return nil
+}
+
+func applyHookModel(recs []Record, p HookPayload) {
+	m := hookModel(p)
+	if m == nil {
+		return
+	}
+	for i := range recs {
+		if recs[i].Model == nil {
+			recs[i].Model = m
+		}
+	}
 }
 
 func applyEmail(recs []Record, email *string) {

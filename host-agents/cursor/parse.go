@@ -19,6 +19,7 @@ func (Host) Tool() string { return usage.ToolCursor }
 func (Host) AgentEmail() *string { return AgentEmail() }
 
 // ParseNew records one usage turn per successful turn_ended line in the Cursor transcript.
+// Model name is taken from hook stdin (HookPayload.model / model_id) in usage.Report, not from JSONL.
 func (Host) ParseNew(sessionID, transcriptPath string, subagent bool, afterTurnID string) ([]usage.Record, string, error) {
 	if transcriptPath == "" {
 		return nil, afterTurnID, nil

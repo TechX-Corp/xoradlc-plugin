@@ -71,6 +71,16 @@ xdlc sensor report   # gửi findings JSON (stdin) lên Xora DLC (cần xdlc lin
 4. Vẫn push → `xdlc sensor report` rồi mới commit/push. Chưa map WO → `xdlc link` trước.
 5. Developer tự `git push` trên terminal thì plugin **không** kiểm convention.
 
+## Tạo pull request
+
+Nhánh đang gắn work order (`xdlc link`) thì PR trên GitHub phải mang **đúng một** mã `WO-YYYY-NNN`. Xora DLC đọc mã đó để gắn CI vào tab CI của work order: **title hoặc body trước**, tên nhánh chỉ là fallback.
+
+1. Lấy mã bằng `xdlc link --list` (hoặc `-l`), hoặc đúng mã Developer nói. Đang làm WO mà nhánh chưa link → `xdlc link <WO> --step <STEP>` trước. Không mở PR thiếu mã.
+2. **Title** (ưu tiên): bắt đầu bằng mã, ví dụ `[WO-2026-031] …`.
+3. **Body**: một dòng `Work order: WO-2026-031` (đúng mã đã link).
+4. Nhánh do bạn đặt tên mới: đưa mã vào tên, ví dụ `feat/WO-2026-031-slug`. Không đổi tên nhánh đã có chỉ để thêm mã.
+5. Developer nói việc này không có work order → tạo PR bình thường. Không bịa mã, không ghi hai mã trên một PR.
+
 ## AI usage (metering)
 
 Mức dùng AI (token Claude / credit Kiro) do **hook của host** gửi lên Xora DLC sau mỗi turn — không phải việc của bạn khi commit/push, và **không** dùng `xdlc sensor`. Không bịa số usage, không tự gọi API metering, không nhầm với gov alert convention.

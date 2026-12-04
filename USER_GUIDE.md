@@ -72,6 +72,8 @@ xdlc link
 
 Until the branch is linked, every new agent session reminds the agent to ask you for the work order and link it.
 
+Put that same code on the GitHub pull request so CI for the change shows on the work order's CI tab in the Xora DLC web app. Prefer the title, `[WO-2026-031] …`, and add a body line `Work order: WO-2026-031` — one code only. A branch name that already contains the code (`feat/WO-2026-031-…`) is the fallback when the title and body do not.
+
 **4. Open a new agent session and ask**, for example:
 
 > What is my work on Xora DLC?
@@ -79,7 +81,7 @@ Until the branch is linked, every new agent session reminds the agent to ask you
 ## Commands
 
 ```text
-xdlc 0.6.0: Xora DLC for Claude Code and Kiro CLI
+xdlc 0.6.1: Xora DLC for Claude Code and Kiro CLI
 
 Usage: xdlc <command> [options]
 

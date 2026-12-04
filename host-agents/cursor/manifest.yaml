@@ -1,0 +1,22 @@
+id: cursor
+display_name: Cursor
+prerequisites: []
+mcp:
+  name: xora-dlc
+  config_path_local: .cursor/mcp.json
+artifacts:
+  agents_md: AGENTS.md
+  skills_dir: .cursor/skills
+  hooks_json: .cursor/hooks.json
+standards:
+  - source: MCP_ROUTING.md
+    dest: .cursor/xora-dlc/MCP_ROUTING.md
+hooks:
+  - source: hooks/session-start.json
+    kind: session_start_cursor
+  - source: hooks/usage.json
+    kind: usage_cursor
+setup:
+  strategy: copy_files
+remove:
+  strategy: delete_tracked

@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "xdlc _cursor-session-start __AGENTS_MD__ __MCP_ROUTING_MD__"
+      }
+    ]
+  }
+}

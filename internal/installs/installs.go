@@ -116,6 +116,9 @@ func Reapply(items []Record, interactive bool) error {
 		case "claude":
 			sr, err := setup.SetupClaude(bundle, r.Path, &old, interactive, roleID, agentsSrc, nil)
 			newRec, setupErr = fromSetupRecord(sr, r), err
+		case "cursor":
+			sr, err := setup.SetupCursor(bundle, r.Path, &old, interactive, roleID, agentsSrc, nil)
+			newRec, setupErr = fromSetupRecord(sr, r), err
 		default:
 			setupErr = cli.Fail("unknown agent " + r.Agent)
 		}
@@ -139,6 +142,8 @@ func removeLegacyGlobal(r Record) error {
 		return setup.RemoveKiro(sr, false)
 	case "claude":
 		return setup.RemoveClaude(sr, false)
+	case "cursor":
+		return setup.RemoveCursor(sr, false)
 	}
 	return cli.Fail("unknown agent " + r.Agent)
 }

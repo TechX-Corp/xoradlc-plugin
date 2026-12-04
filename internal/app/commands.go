@@ -18,6 +18,7 @@ import (
 	"github.com/TechX-Corp/xoradlc-plugin/internal/mcp"
 	"github.com/TechX-Corp/xoradlc-plugin/internal/pack"
 	hostclaude "github.com/TechX-Corp/xoradlc-plugin/host-agents/claude"
+	hostcursor "github.com/TechX-Corp/xoradlc-plugin/host-agents/cursor"
 	hostkiro "github.com/TechX-Corp/xoradlc-plugin/host-agents/kiro"
 	"github.com/TechX-Corp/xoradlc-plugin/internal/sensor"
 	"github.com/TechX-Corp/xoradlc-plugin/internal/setup"
@@ -86,8 +87,11 @@ func Run(argv []string) error {
 	case "usage":
 		return usage.CmdUsage(rest, map[string]usage.Host{
 			"claude": hostclaude.Host{},
+			"cursor": hostcursor.Host{},
 			"kiro":   hostkiro.Host{},
 		})
+	case "_cursor-session-start":
+		return update.CmdCursorSessionStart(rest)
 	case "_print":
 		update.MaybeAutoUpdate()
 		return update.CmdPrint(rest)
@@ -121,6 +125,7 @@ func cmdSetup(argv []string) error {
 		key, err := tui.Choose("Install for which agent?", []tui.Option{
 			{Key: "kiro", Label: config.Agents["kiro"]},
 			{Key: "claude", Label: config.Agents["claude"]},
+			{Key: "cursor", Label: config.Agents["cursor"]},
 		})
 		if err != nil {
 			return err
@@ -184,6 +189,12 @@ func cmdSetup(argv []string) error {
 			return err
 		}
 		rec = fromSetup(sr)
+	case "cursor":
+		sr, err := setup.SetupCursor(bundle, path, oldSetup, true, roleID, agentsSrc, skills)
+		if err != nil {
+			return err
+		}
+		rec = fromSetup(sr)
 	default:
 		return cli.Fail("unknown agent")
 	}
@@ -214,8 +225,11 @@ func cmdSetup(argv []string) error {
 		"(shared context, work orders, KB). Other plugins may still win if their routing is stronger "+
 		"or the user overrides. Open a new agent session after setup.", tui.Em("xora-dlc"), tui.Em("xora_ask"))))
 	tip := "open a new Claude Code session (accept the xora-dlc MCP server if asked)"
-	if agent == "kiro" {
+	switch agent {
+	case "kiro":
 		tip = "open a new Kiro session"
+	case "cursor":
+		tip = "open a new Cursor Agent chat (enable the xora-dlc MCP server in .cursor/mcp.json if asked)"
 	}
 	fmt.Println()
 	fmt.Println(tui.Dim("Next: " + tip + "."))
@@ -291,9 +305,12 @@ func cmdRemove(argv []string) error {
 		fmt.Println(tui.Bold("Will remove:"))
 		for _, r := range chosen {
 			var what string
-			if r.Agent == "kiro" {
+			switch r.Agent {
+			case "kiro":
 				what = fmt.Sprintf("%d file(s) under .kiro/, %s block in %s", len(r.Files), tui.Em(config.Server), r.McpJSON)
-			} else {
+			case "cursor":
+				what = fmt.Sprintf("MCP %s + .cursor/ files and AGENTS.md", tui.Em(config.Server))
+			default:
 				what = fmt.Sprintf("MCP %s + .claude/ files", tui.Em(config.Server))
 			}
 			fmt.Printf("  - %s: %s\n", strings.TrimSpace(installs.Label(r)), what)
@@ -315,6 +332,8 @@ func cmdRemove(argv []string) error {
 			_ = setup.RemoveKiro(sr, true)
 		case "claude":
 			_ = setup.RemoveClaude(sr, true)
+		case "cursor":
+			_ = setup.RemoveCursor(sr, true)
 		}
 		var next []installs.Record
 		for _, x := range remaining {

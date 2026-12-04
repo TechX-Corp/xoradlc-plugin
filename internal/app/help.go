@@ -8,12 +8,12 @@ import (
 
 // MainHelp is the top-level xdlc help text (first line used by USER_GUIDE.md).
 func MainHelp() string {
-	return fmt.Sprintf(`xdlc %s: Xora DLC for Claude Code and Kiro CLI
+	return fmt.Sprintf(`xdlc %s: Xora DLC for Claude Code, Cursor, and Kiro CLI
 
 Usage: xdlc <command> [options]
 
 Commands:
-  setup      Install the xora-dlc pack for Kiro CLI or Claude Code
+  setup      Install the xora-dlc pack for Kiro CLI, Claude Code, or Cursor
   remove     Remove one or more setups
   link       Map the current branch to a work order (for AI usage and convention alerts)
   login      Log in to Xora DLC
@@ -28,8 +28,8 @@ Options:
   -h, --help     This command list
 
 Shortcuts (skip terminal prompts):
-  xdlc setup -a, --agent kiro|claude
-  xdlc remove -a, --agent kiro|claude
+  xdlc setup -a, --agent kiro|claude|cursor
+  xdlc remove -a, --agent kiro|claude|cursor
   xdlc link [WO-…] [-t, --step STEP] [-b, --branch BRANCH] [-l, --list]
 
 Setup installs into the current project; git does not track xdlc files.
@@ -39,14 +39,14 @@ For details on one command: xdlc <command> --help`, config.Version)
 // CmdHelp returns per-command help.
 func CmdHelp(cmd string) (string, bool) {
 	m := map[string]string{
-		"setup": fmt.Sprintf(`xdlc setup [-a, --agent kiro|claude]
+		"setup": fmt.Sprintf(`xdlc setup [-a, --agent kiro|claude|cursor]
 
 Install the xora-dlc pack (AGENTS.md for the logged-in role, standards, MCP, optional AAP skills)
 into the current project (cwd, not your home directory); git does not track xdlc files.
 Requires xdlc login; account role must be enabled in roles/catalog.yaml.
 If --agent is missing, prompts on the terminal.
 Convention checks run in the agent on commit/push (xdlc sensor + AAP), not in git pre-push.`),
-		"remove": `xdlc remove [-a, --agent kiro|claude]
+		"remove": `xdlc remove [-a, --agent kiro|claude|cursor]
 
 Pick setups to remove: ↑/↓ move, Space select, a select all, Enter confirm
 (no terminal: type 1,3 | 1-2 | all). Only deletes files xdlc installed;

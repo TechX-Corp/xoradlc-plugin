@@ -9,6 +9,8 @@ import "embed"
 //go:embed all:roles all:standards
 //go:embed host-agents/claude/manifest.yaml
 //go:embed all:host-agents/claude/hooks
+//go:embed host-agents/cursor/manifest.yaml
+//go:embed all:host-agents/cursor/hooks
 //go:embed host-agents/kiro/manifest.yaml
 //go:embed all:host-agents/kiro/hooks
 var Pack embed.FS

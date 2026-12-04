@@ -23,6 +23,7 @@ func TestHookPlan(t *testing.T) {
 		{"kiro stop goes to background", "kiro", sess("Stop"), false, false, false, true},
 		{"deferred child parses in place", "kiro", sess("Stop"), false, true, false, false},
 		{"claude stop parses now", "claude", sess("Stop"), false, false, false, false},
+		{"cursor stop parses now", "cursor", sess("stop"), false, false, false, false},
 		{"session end parses despite --flush", "kiro", sess("SessionEnd"), true, false, false, false},
 		{"claude session end parses too", "claude", sess("SessionEnd"), true, false, false, false},
 		{"session start only flushes", "kiro", sess("SessionStart"), true, false, true, false},

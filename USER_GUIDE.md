@@ -81,7 +81,7 @@ Put that same code on the GitHub pull request so CI for the change shows on the 
 ## Commands
 
 ```text
-xdlc 0.6.0: Xora DLC for Claude Code and Kiro CLI
+xdlc 0.6.1: Xora DLC for Claude Code and Kiro CLI
 
 Usage: xdlc <command> [options]
 

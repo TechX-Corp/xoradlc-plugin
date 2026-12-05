@@ -68,7 +68,7 @@ xdlc sensor report   # gửi findings JSON (stdin) lên Xora DLC (cần xdlc lin
 1. Chạy `xdlc sensor` (cần đã `xdlc login`).
 2. So convention với thay đổi; liệt kê lệch: file, dòng, `rule_code`, severity `red`/`yellow`, message.
 3. Hỏi: **sửa ngay** hay **vẫn push**.
-4. Vẫn push → `xdlc sensor report` rồi mới commit/push. Chưa map WO → `xdlc link` trước.
+4. Vẫn push → `xdlc sensor report` rồi mới commit/push. Stdin là JSON `{"findings":[{"file":"A.java","line":1,"rule_code":"LOG-001","severity":"red","message":"..."}]}` (mảng trần `[...]` cũng nhận). Chưa map WO → `xdlc link` trước.
 5. Developer tự `git push` trên terminal thì plugin **không** kiểm convention.
 
 ## Tạo pull request

@@ -55,6 +55,19 @@ func CmdSensor(argv []string) error {
 	return nil
 }
 
+// parseFindings accepts {"findings": [...]} or a bare [...] list, since agents send either.
+func parseFindings(raw []byte) ([]any, error) {
+	var data any
+	if err := json.Unmarshal(raw, &data); err != nil {
+		return nil, err
+	}
+	if obj, ok := data.(map[string]any); ok {
+		data = obj["findings"]
+	}
+	found, _ := data.([]any)
+	return found, nil
+}
+
 func cmdReport(argv []string) error {
 	var raw []byte
 	var err error
@@ -68,11 +81,10 @@ func cmdReport(argv []string) error {
 	if err != nil {
 		return cli.Fail(err.Error())
 	}
-	var data map[string]any
-	if err := json.Unmarshal(raw, &data); err != nil {
+	found, err := parseFindings(raw)
+	if err != nil {
 		return cli.Fail(fmt.Sprintf("Invalid findings JSON: %v", err))
 	}
-	found, _ := data["findings"].([]any)
 	if len(found) == 0 {
 		return cli.Fail("findings must be a non-empty list.")
 	}

@@ -7,8 +7,10 @@ import (
 	"strings"
 )
 
+// Version is the last minor or major set by hand; a release build sets its own (scripts/next_tag.sh).
+var Version = "0.6.3"
+
 const (
-	Version  = "0.6.3"
 	Repo     = "TechX-Corp/xoradlc-plugin"
 	ProdURL  = "https://xoradlc-platform-api.techxcorp.com"
 	ClientID = "xora-plugin"

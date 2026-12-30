@@ -32,7 +32,11 @@ func Login() error {
 		if status != 0 {
 			detail = "HTTP " + fmt.Sprint(status)
 		}
-		return cli.Fail(fmt.Sprintf("Could not load login metadata from %s (%v).", base, detail))
+		hint := ""
+		if os.Getenv("XDLC_API_URL") != "" {
+			hint = " Check XDLC_API_URL: it must be the API address, not the web page's. Unset it to use production."
+		}
+		return cli.Fail(fmt.Sprintf("Could not load login metadata from %s (%v).%s", base, detail, hint))
 	}
 	m, ok := meta.(map[string]any)
 	if !ok {

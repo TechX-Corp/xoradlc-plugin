@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 const (
@@ -61,14 +62,16 @@ func BinPath() string {
 	return filepath.Join(Home(), ".local", "bin", "xdlc")
 }
 
+// BaseURL is the API address: XDLC_API_URL, or production. An address without a scheme gets https://.
 func BaseURL() string {
-	if u := os.Getenv("XDLC_API_URL"); u != "" {
-		for len(u) > 0 && u[len(u)-1] == '/' {
-			u = u[:len(u)-1]
-		}
-		return u
+	u := strings.TrimRight(strings.TrimSpace(os.Getenv("XDLC_API_URL")), "/")
+	if u == "" {
+		return ProdURL
 	}
-	return ProdURL
+	if !strings.Contains(u, "://") {
+		return "https://" + u
+	}
+	return u
 }
 
 func Windows() bool { return runtime.GOOS == "windows" }

@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	Version  = "0.6.2"
+	Version  = "0.6.3"
 	Repo     = "TechX-Corp/xoradlc-plugin"
 	ProdURL  = "https://xoradlc-platform-api.techxcorp.com"
 	ClientID = "xora-plugin"

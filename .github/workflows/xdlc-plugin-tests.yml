@@ -1,5 +1,5 @@
 # Go unit tests + cross-platform smoke (install, setup, OAuth/MCP against a fake backend, sensor, TTY menus).
-# On push to main: after smoke ×3, tag v{Version} then publish-release (GITHUB_TOKEN tag pushes do not trigger release.yml).
+# On push to main: after smoke ×3, tag the next version (scripts/next_tag.sh) then publish-release (GITHUB_TOKEN tag pushes do not trigger release.yml).
 name: xdlc & plugin tests
 
 on:
@@ -40,7 +40,10 @@ jobs:
         run: python scripts/smoke_xdlc.py
 
   tag-release:
-    name: tag release if new version
+    name: tag the next version
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    concurrency: tag-release # two merges must not pick the same version
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: cross-platform
     runs-on: ubuntu-latest
@@ -51,42 +54,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Create tag v{Version} when not already on this commit
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag this commit with the next version
+        id: tag
         run: |
           set -euo pipefail
-          version=$(sed -n 's/^[[:space:]]*Version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' internal/config/config.go | head -1)
-          if [ -z "$version" ]; then
-            echo "::error::Could not read Version from internal/config/config.go"
-            exit 1
-          fi
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version must be semver X.Y.Z, got: $version"
-            exit 1
-          fi
-          tag="v${version}"
-          head=$(git rev-parse HEAD)
-          echo "main @ $head — embedded Version=$version → tag $tag"
-
           git fetch --tags origin
-
-          if git rev-parse "$tag^{commit}" >/dev/null 2>&1; then
-            existing=$(git rev-parse "$tag^{commit}")
-            if [ "$existing" = "$head" ]; then
-              echo "Tag $tag already points at this commit; nothing to do."
-              exit 0
-            fi
-            echo "::error::Tag $tag already exists at $existing but main is $head."
-            echo "Bump Version in internal/config/config.go (and USER_GUIDE.md Commands fence) in the PR before merge."
-            exit 1
+          tag=$(sh scripts/next_tag.sh)
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag already points at this commit; nothing to do."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" -m "xdlc ${tag#v}"
+            git push origin "refs/tags/$tag"
           fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$tag" -m "xdlc ${version}"
-          git push origin "refs/tags/${tag}"
-          echo "Pushed $tag — publish-release job will upload Release assets."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   publish-release:
     name: publish GitHub Release assets
@@ -104,10 +86,9 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          tag: ${{ needs.tag-release.outputs.tag }}
         run: |
           set -euo pipefail
-          version=$(sed -n 's/^[[:space:]]*Version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' internal/config/config.go | head -1)
-          tag="v${version}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if ! gh release view "$tag" >/dev/null 2>&1; then
             echo "needs=1" >> "$GITHUB_OUTPUT"
@@ -127,6 +108,8 @@ jobs:
 
       - name: Build binaries
         if: steps.release.outputs.needs == '1'
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -135,7 +118,7 @@ jobs:
             arch=${pair#*/}
             out="dist/xdlc-${os}-${arch}"
             if [ "$os" = windows ]; then out="${out}.exe"; fi
-            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w" -o "$out" ./cmd/xdlc
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags="-s -w -X github.com/TechX-Corp/xoradlc-plugin/internal/config.Version=${TAG#v}" -o "$out" ./cmd/xdlc
           done
           (cd dist && sha256sum xdlc-* > SHA256SUMS && cat SHA256SUMS)
           ls -la dist

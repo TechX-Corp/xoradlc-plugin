@@ -41,7 +41,9 @@ CI (`.github/workflows/xdlc-plugin-tests.yml`) runs `go test`, builds `xdlc`, an
 
 ## Release
 
-1. Bump `VERSION` in `internal/config/config.go` when ready.
-2. Merge to `main` with `Version` bumped in `internal/config/config.go` — CI smoke on three OS, then auto-tags `vX.Y.Z` and publishes Release assets: 6 binaries + `SHA256SUMS` (`install.sh` / `install.ps1` / `xdlc update` / auto-update use the latest release; updates refuse a release without `SHA256SUMS`).
+Every merge to `main` is a release: CI smoke on three OS, then it tags the next version (`scripts/next_tag.sh`) and publishes Release assets: 6 binaries + `SHA256SUMS` (`install.sh` / `install.ps1` / `xdlc update` / auto-update use the latest release; updates refuse a release without `SHA256SUMS`).
+
+- **Patch:** nothing to do. CI takes the newest release's patch + 1 and builds the binaries with it.
+- **Minor or major:** set `Version` in `internal/config/config.go` and the Commands fence in `USER_GUIDE.md` in the PR.
 
 Dev overrides: `XDLC_REF=<branch>`, `XDLC_PLUGIN_DIR=<clone>`, `XDLC_API_URL` (tests only).

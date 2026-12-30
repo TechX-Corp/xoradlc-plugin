@@ -54,7 +54,7 @@ Path: `.agents/skills/`
 
 Trước khi implement: check skill khớp task → load và follow. Không load skill không liên quan.
 
-Git / ship: `git-create-pr` (rebase → verify → đề xuất semver → bump commit cuối → PR); `git-commit` / `git-resolve-conflict`.
+Git / ship: `git-create-pr` (rebase → verify → bump commit cuối nếu là minor / major → PR); `git-commit` / `git-resolve-conflict`.
 
 ## 6. Git
 
@@ -75,9 +75,9 @@ python3 scripts/smoke_xdlc.py
 ```
 
 - PR / `BASE_BRANCH` CI: `.github/workflows/xdlc-plugin-tests.yml` (smoke trên ubuntu, macOS, windows).
-- Release: bump qua **`git-create-pr`** → merge → smoke ×3 → `tag-release` + `publish-release` (6 binaries + `SHA256SUMS`). Tag push bằng `GITHUB_TOKEN` không kích `release.yml`; publish nằm trong smoke workflow. Tag tay vẫn có thể kích `release.yml`.
+- Release: mỗi lần merge là một bản phát hành. Merge → smoke ×3 → `tag-release` + `publish-release` (6 binaries + `SHA256SUMS`). Tag push bằng `GITHUB_TOKEN` không kích `release.yml`; publish nằm trong smoke workflow. Tag tay vẫn có thể kích `release.yml`.
 - `install` / `xdlc update` lấy binary từ GitHub Release — **không** fallback tip of `BASE_BRANCH`.
-- Bump version: `internal/config/config.go` → `Version`; sync fence Commands trong `USER_GUIDE.md` với output `xdlc -h`.
+- Version: patch do CI tự tăng (`scripts/next_tag.sh`), không bump tay. Minor / major: sửa `internal/config/config.go` → `Version`; sync fence Commands trong `USER_GUIDE.md` với output `xdlc -h`.
 
 ## 8. Verification & communication
 

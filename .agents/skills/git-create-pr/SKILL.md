@@ -1,8 +1,8 @@
 ---
 name: git-create-pr
 description: >-
-  Sync with base, rebase, resolve conflicts, verify, then (when shipping) propose
-  semver, bump Version in a dedicated commit after user confirms, and open a PR.
+  Sync with base, rebase, resolve conflicts, verify, then (for a minor or major
+  release) bump Version in a dedicated commit after user confirms, and open a PR.
   Merge triggers CI auto-tag and Release binaries. Use for PR, ship, or review.
   Follow root AGENTS.md Git safety.
 ---
@@ -61,20 +61,15 @@ Do not proceed if verification fails.
 
 ## 6. Version bump — last step before the PR
 
+**Patch: skip this section.** CI tags the newest release's patch + 1 on merge (`scripts/next_tag.sh`). Bump only for a **minor** or **major**.
+
 Run **only after** §3–§5 succeed. This is the **last** commit on the branch before push/PR.
 
 ### 6.0 When to run
 
-**Run** when any of:
+**Run** when the change is a minor or a major by the table in §6.1, or the user asked for one.
 
-1. User asked to **ship**, **release**, **cut a version**, or **publish** `xdlc`.
-2. Diff vs **BASE_BRANCH** touches: `cmd/xdlc/`, `internal/`, `roles/`, `host-agents/`, `standards/`, `install.sh`, `install.ps1`.
-
-**Skip** when all of:
-
-- No ship/release intent.
-- Diff is only e.g. `aidlc-plugin/`, docs, or `.agents/` with no CLI/pack change.
-- **Or** branch already bumps `Version` vs **BASE_BRANCH** and `USER_GUIDE.md` Commands fence matches `xdlc -h` (fix fence only if drift).
+**Skip** when it is a patch, or the branch already bumps `Version` vs **BASE_BRANCH** and `USER_GUIDE.md` Commands fence matches `xdlc -h` (fix fence only if drift).
 
 ### 6.1 Propose semver
 
@@ -84,7 +79,7 @@ Run **only after** §3–§5 succeed. This is the **last** commit on the branch 
 
 | Bump | Example | When |
 |---|---|---|
-| **patch** | `0.2.1` → `0.2.2` | Bugfix, small UX; no breaking contract |
+| **patch** | `0.2.1` → `0.2.2` | Bugfix, small UX; no breaking contract. CI does it: no commit |
 | **minor** | `0.2.x` → `0.3.0` | New capability; backward compatible |
 | **major** | `0.x` → `1.0.0` | Breaking: MCP rename, `~/.xdlc` schema, removed commands, install layout |
 
@@ -112,7 +107,7 @@ Do **not** push a release tag; merge → CI `tag-release` → `release.yml`.
 
 Title, body: Summary, Changes, Test plan.
 
-If §6 ran, note: merge publishes `vX.Y.Z` (CI auto-tag + 6 Release assets); checklist PR smokes → merge → watch Actions.
+Note: merge publishes a release (CI auto-tag + 6 Release assets), `vX.Y.Z` if §6 ran, else the next patch; checklist PR smokes → merge → watch Actions.
 
 Do not invent CI results.
 
@@ -124,7 +119,7 @@ If user authorized push/PR in the same request, do not ask again.
 
 ## After merge (optional)
 
-If user asks whether release landed: **BASE_BRANCH** CI → job `tag release if new version` → workflow `release` → GitHub Release page and six assets (`AGENTS.md` §7).
+If user asks whether release landed: **BASE_BRANCH** CI → job `tag the next version` → workflow `release` → GitHub Release page and six assets (`AGENTS.md` §7).
 
 ## Rules
 
